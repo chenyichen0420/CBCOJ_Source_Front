@@ -41,7 +41,7 @@
                             <div id="reg-challenge" hidden>
                                 <p>请从此 Luogu 账号向 <a id="verifier-chat-link" target="_blank" rel="noopener noreferrer">CBCOJ 注册验证账号</a> 发送以下完整验证码（正文必须完全一致）：</p>
                                 <code id="reg-code"></code>
-                                <p>验证码有效期为 15 分钟。发送后点击下方按钮；页面每 10 秒提交校验请求。Luogu 账号认证成功后，系统才分配 CBCOJ UID，并据此设置密码；密码设置令牌只能使用一次。</p>
+                                <p>验证码有效期为 15 分钟。发送后点击下方按钮；页面每 5 秒提交校验请求。Luogu 账号认证成功后，系统才分配 CBCOJ UID，并据此设置密码。</p>
                                 <button type="button" class="btn" id="verifyButton">我已发送，开始校验</button>
                             </div>
                             <p id="register-status" role="status"></p>
@@ -292,7 +292,7 @@
             verifyButton.disabled = true;
             setStatus('已加入校验队列，等待服务器检查...');
             pollVerification();
-            pollTimer = setInterval(pollVerification, 10_000);
+            pollTimer = setInterval(pollVerification, 5_000);
         });
     </script>
 </body>

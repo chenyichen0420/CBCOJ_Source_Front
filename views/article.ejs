@@ -17,11 +17,35 @@
 		.article-meta { margin: 0 0 14px; color: var(--text-secondary); }
 		.article-meta dt { margin-top: 12px; color: var(--text-muted); font-size: .85rem; }
 		.article-meta dd { margin: 2px 0 0; overflow-wrap: anywhere; }
-		.article-toc ol { padding-left: 20px; }
+		.article-author-card { margin-bottom: 12px; padding: 8px; background: var(--bg-secondary); border-radius: 6px; }
+		.article-author-row { display: flex; align-items: center; gap: 10px; }
+		.article-author-avatar { width: 48px; height: 48px; flex: none; object-fit: cover; border-radius: 6px; }
+		.article-author-name { font-weight: 600; }
+		.article-author-badge { display: inline-block; margin-top: 6px; padding: 2px 6px; border-radius: 6px; background: #333; color: #fff; font-size: 12px; }
+		.article-author-status { margin: 6px 0 0; }
+		.article-toc ol { list-style: none; padding-left: 0; }
 		.article-toc a { display: block; padding: 2px 0; }
 		.article-toc .toc-level-3 { margin-left: 12px; }
 		.article-toc .toc-level-4, .article-toc .toc-level-5, .article-toc .toc-level-6 { margin-left: 24px; }
 		.article-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+		.article-actions [hidden] { display: none; }
+		.article-action-dialog {
+			width: min(600px, 90vw);
+			max-width: none;
+			padding: 0;
+			border: 0;
+			background: transparent;
+			color: var(--text-primary);
+			overflow: visible;
+		}
+		.article-action-dialog::backdrop {
+			background: var(--bg-modal);
+			backdrop-filter: blur(6px);
+		}
+		.article-action-dialog .modal-content { width: 100%; max-width: none; }
+		.article-action-dialog form { max-width: none; margin: 0; }
+		.article-action-dialog .form-group > p { margin: 0 0 8px; }
+		.article-action-error { margin: 0; color: var(--danger); }
 		@media (max-width: 900px) { .article-layout { grid-template-columns: 1fr; } }
 	</style>
 </head>
@@ -45,6 +69,8 @@
 					<div class="article-actions">
 						<a class="btn" href="/articles">文章广场</a>
 						<a id="article-edit-link" class="btn btn-primary" hidden>编辑文章</a>
+						<button id="article-archive-button" class="btn" type="button" hidden>归档</button>
+						<button id="article-delete-button" class="btn" type="button" hidden>删除</button>
 					</div>
 					<h1 id="article-heading">正在加载文章…</h1>
 					<p id="article-load-status" class="text-secondary" role="status"></p>
@@ -55,7 +81,12 @@
 					<dl class="article-meta">
 						<dt>标题</dt><dd id="article-title">—</dd>
 						<dt>类别</dt><dd id="article-type">—</dd>
-						<dt>作者</dt><dd id="article-author">—</dd>
+						<dt>公开状态</dt><dd id="article-public">—</dd>
+						<dt>作者</dt>
+						<dd>
+							<div id="article-author">—</div>
+							<p id="article-author-status" class="article-author-status text-secondary" role="status" hidden></p>
+						</dd>
 						<dt>最后更新</dt><dd id="article-updated">—</dd>
 					</dl>
 					<div id="article-problem-info" hidden>
@@ -68,18 +99,152 @@
 					</div>
 				</aside>
 			</div>
-			<div id="article-page-data" hidden
-				data-article="<%= JSON.stringify(articleData) %>"
-				data-error="<%= articleLoadError %>"></div>
 		</div>
 	</main>
+	<dialog id="article-action-dialog" class="article-action-dialog"
+		aria-labelledby="article-action-title" aria-describedby="article-action-instructions">
+		<div class="modal-content">
+			<h2 id="article-action-title">确认操作</h2>
+			<p id="article-action-instructions" class="text-secondary"></p>
+			<form id="article-action-form">
+				<div class="form-group">
+					<label for="article-action-id">文章 ID</label>
+					<p id="article-action-id-hint" class="text-secondary"></p>
+					<input id="article-action-id" name="article-id" inputmode="numeric"
+						autocomplete="off" aria-describedby="article-action-id-hint" required>
+				</div>
+				<div class="form-group">
+					<label for="article-action-uid">作者 UID（最后修改者 UID）</label>
+					<p id="article-action-uid-hint" class="text-secondary"></p>
+					<input id="article-action-uid" name="article-uid" inputmode="numeric"
+						autocomplete="off" aria-describedby="article-action-uid-hint" required>
+				</div>
+				<p id="article-action-error" class="article-action-error" role="alert" hidden></p>
+				<div class="modal-actions">
+					<button id="article-action-cancel" class="btn" type="button">取消</button>
+					<button id="article-action-confirm" class="btn btn-primary" type="submit">确认</button>
+				</div>
+			</form>
+		</div>
+	</dialog>
 	<script src="/assets/checklogin.min.js"></script>
+	<script src="/assets/avatar.js"></script>
 	<script src="/assets/markdown-renderer.js"></script>
 	<script>
 		const articleId = <%= articleId %>;
 		const canManageArticles = <%- JSON.stringify(canManageArticles) %>;
 		const statusNode = document.getElementById('article-load-status');
 		const typeNames = { solution: '题解', other: '其他' };
+		const archiveButton = document.getElementById('article-archive-button');
+		const deleteButton = document.getElementById('article-delete-button');
+		const actionDialog = document.getElementById('article-action-dialog');
+		const actionForm = document.getElementById('article-action-form');
+		const actionTitle = document.getElementById('article-action-title');
+		const actionInstructions = document.getElementById('article-action-instructions');
+		const actionIdInput = document.getElementById('article-action-id');
+		const actionUidInput = document.getElementById('article-action-uid');
+		const actionIdHint = document.getElementById('article-action-id-hint');
+		const actionUidHint = document.getElementById('article-action-uid-hint');
+		const actionConfirm = document.getElementById('article-action-confirm');
+		const actionError = document.getElementById('article-action-error');
+		let currentArticle = null;
+		let pendingAction = null;
+
+		async function postArticleAction(button, url, method, successUrl, failureMessage) {
+			button.disabled = true;
+			try {
+				const response = await fetch(url, { method });
+				const result = await response.json();
+				if (!response.ok || result.status !== 'Y')
+					throw new Error(result.error || failureMessage);
+				window.location.href = successUrl;
+			} catch (error) {
+				statusNode.textContent = error.message || failureMessage;
+				button.disabled = false;
+			}
+		}
+
+		async function renderArticleAuthor(articleAuthor) {
+			const authorContainer = document.getElementById('article-author');
+			const authorStatus = document.getElementById('article-author-status');
+			const username = articleAuthor.username || String(articleAuthor.id);
+			const card = document.createElement('div');
+			card.className = 'article-author-card';
+			const row = document.createElement('div');
+			row.className = 'article-author-row';
+			const avatar = document.createElement('img');
+			avatar.className = 'article-author-avatar';
+			avatar.alt = `${username} 的头像`;
+			avatar.referrerPolicy = 'no-referrer';
+			avatar.dataset.avatarUsername = username;
+			avatar.dataset.avatarFallback = `/api/avatar/${encodeURIComponent(username)}`;
+			avatar.src = avatar.dataset.avatarFallback;
+			const details = document.createElement('div');
+			const nameLink = document.createElement('a');
+			nameLink.className = 'article-author-name';
+			nameLink.href = `/profile/${encodeURIComponent(username)}`;
+			nameLink.textContent = username;
+			nameLink.style.color = '#1e90ff';
+			details.appendChild(nameLink);
+			row.append(avatar, details);
+			card.appendChild(row);
+			authorContainer.replaceChildren(card);
+			if (typeof window.loadConfiguredAvatar === 'function')
+				window.loadConfiguredAvatar(avatar);
+
+			try {
+				const response = await fetch(
+					`/api/getinfoshort?key=${encodeURIComponent(articleAuthor.id)}`
+				);
+				const result = await response.json();
+				if (!response.ok || result.status !== 'Y')
+					throw new Error(result.error || '作者信息加载失败');
+				const resolvedUsername = result.username || username;
+				nameLink.href = `/profile/${encodeURIComponent(resolvedUsername)}`;
+				nameLink.textContent = resolvedUsername;
+				nameLink.style.color = result.name_color ||
+					(result.role === 'admin' || result.role === 'superadmin' ? '#8a2be2' : '#1e90ff');
+				if (resolvedUsername !== username) {
+					avatar.alt = `${resolvedUsername} 的头像`;
+					avatar.dataset.avatarUsername = resolvedUsername;
+					avatar.dataset.avatarFallback = `/api/avatar/${encodeURIComponent(resolvedUsername)}`;
+					avatar.src = avatar.dataset.avatarFallback;
+					window.loadConfiguredAvatar(avatar);
+				}
+				if (result.badge) {
+					const badge = document.createElement('div');
+					badge.className = 'article-author-badge';
+					badge.textContent = result.badge;
+					details.appendChild(badge);
+				}
+				authorStatus.textContent = '';
+				authorStatus.hidden = true;
+			} catch (error) {
+				authorStatus.textContent = error.message || '作者信息加载失败';
+				authorStatus.hidden = false;
+			}
+		}
+
+		function requestArticleAction(action) {
+			if (!currentArticle) return;
+			pendingAction = action;
+			const actionName = action === 'delete' ? '删除' : '归档';
+			actionTitle.textContent = `确认${actionName}文章`;
+			actionInstructions.textContent = action === 'delete'
+				? '删除后无法恢复。请分别填写下方显示的文章 ID 和作者 UID，再确认删除。'
+				: '归档后无法撤销。请分别填写下方显示的文章 ID 和作者 UID，再确认归档。';
+			actionIdHint.textContent = `请输入文章 ID：${currentArticle.id}`;
+			actionUidHint.textContent = `请输入作者 UID（最后修改者 UID）：${currentArticle.author.id}`;
+			actionIdInput.placeholder = `输入 ${currentArticle.id}`;
+			actionUidInput.placeholder = `输入 ${currentArticle.author.id}`;
+			actionConfirm.textContent = `确认${actionName}`;
+			actionIdInput.value = '';
+			actionUidInput.value = '';
+			actionError.textContent = '';
+			actionError.hidden = true;
+			actionDialog.showModal();
+			actionIdInput.focus();
+		}
 
 		function buildArticleToc(body) {
 			const list = document.getElementById('article-toc-list');
@@ -109,20 +274,20 @@
 			}
 		}
 
-		function loadArticle() {
+		async function loadArticle() {
 			try {
-				const pageData = document.getElementById('article-page-data');
-				const article = JSON.parse(pageData.dataset.article);
-				if (!article) throw new Error(pageData.dataset.error || '文章加载失败');
+				const response = await fetch(`/api/articles/${encodeURIComponent(articleId)}`);
+				const result = await response.json();
+				if (!response.ok || result.status !== 'Y' || !result.article)
+					throw new Error(result.error || '文章加载失败');
+				const article = result.article;
+				currentArticle = article;
 				document.title = `${article.title} - CBCOJ`;
 				document.getElementById('article-heading').textContent = article.title;
 				document.getElementById('article-title').textContent = article.title;
 				document.getElementById('article-type').textContent = typeNames[article.type] || '未知';
-				const author = document.getElementById('article-author');
-				const authorLink = document.createElement('a');
-				authorLink.href = `/profile/${encodeURIComponent(article.author.username)}`;
-				authorLink.textContent = article.author.username;
-				author.replaceChildren(authorLink);
+				document.getElementById('article-public').textContent = article.is_public ? '公开' : '非公开';
+				renderArticleAuthor(article.author);
 				document.getElementById('article-updated').textContent =
 					article.updated_at ? new Date(article.updated_at).toLocaleString('zh-CN') : '—';
 
@@ -130,14 +295,17 @@
 					const problemInfo = document.getElementById('article-problem-info');
 					const problemLink = document.getElementById('article-problem-link');
 					problemLink.href = `/problem/${encodeURIComponent(article.problem_id)}`;
-					problemLink.textContent = `${article.problem_id} - ${article.problem_title || '题目'}`;
+					problemLink.textContent = `${article.problem_id} - ${article.problem_title || `题目 ${article.problem_id}`}`;
 					problemInfo.hidden = false;
 				}
+				const editLink = document.getElementById('article-edit-link');
+				editLink.hidden = !canManageArticles;
 				if (canManageArticles) {
-					const editLink = document.getElementById('article-edit-link');
 					editLink.href = `/article/edit/${encodeURIComponent(article.id)}`;
-					editLink.hidden = false;
 				}
+				const isRecentOtherArticle = article.type === 'other' && article.problem_id === 0;
+				archiveButton.hidden = !canManageArticles || !isRecentOtherArticle;
+				deleteButton.hidden = !canManageArticles || article.problem_id === -1;
 
 				const body = document.getElementById('article-body');
 				body.innerHTML = renderMarkdownWithMath(article.content || '');
@@ -159,6 +327,37 @@
 				statusNode.textContent = error.message || '文章加载失败';
 			}
 		}
+
+		archiveButton.addEventListener('click', () => {
+			requestArticleAction('archive');
+		});
+		deleteButton.addEventListener('click', () => {
+			requestArticleAction('delete');
+		});
+		document.getElementById('article-action-cancel').addEventListener('click', () => {
+			actionDialog.close();
+		});
+		actionForm.addEventListener('submit', event => {
+			event.preventDefault();
+			if (!currentArticle || !pendingAction) return;
+			if (actionIdInput.value !== String(currentArticle.id) ||
+				actionUidInput.value !== String(currentArticle.author.id)) {
+				actionError.textContent = '输入内容不匹配，请核对文章 ID 和作者 UID。操作未执行。';
+				actionError.hidden = false;
+				return;
+			}
+			actionDialog.close();
+			if (pendingAction === 'archive') {
+				postArticleAction(archiveButton,
+					`/api/articles/${encodeURIComponent(articleId)}/archive`,
+					'POST', '/articles?scope=archive', '归档失败');
+			} else {
+				postArticleAction(deleteButton,
+					`/api/articles/${encodeURIComponent(articleId)}`,
+					'DELETE', '/articles', '删除失败');
+			}
+			pendingAction = null;
+		});
 
 		loadArticle();
 	</script>

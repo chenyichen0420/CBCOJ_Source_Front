@@ -59,7 +59,7 @@
 						<label for="article-public">公开状态</label>
 						<select id="article-public" name="is_public">
 							<option value="true">公开 (登录用户可见)</option>
-							<option value="false">不公开 (仅作者及文章管理员可见)</option>
+							<option value="false">不公开 (仅文章管理员和超级管理员可见)</option>
 						</select>
 					</div>
 				</div>
@@ -136,7 +136,7 @@
 				statusNode.textContent = '';
 			} catch (error) {
 				statusNode.className = 'article-error';
-				statusNode.textContent = `${error.message || error}。编辑数据接口已预留，等待中间件接入。`;
+				statusNode.textContent = error.message || '文章读取失败';
 			}
 		}
 
@@ -179,7 +179,7 @@
 				window.location.href = `/article/${encodeURIComponent(savedId)}`;
 			} catch (error) {
 				statusNode.className = 'article-error';
-				statusNode.textContent = `${error.message || error}。文章保存接口已预留，等待中间件接入。`;
+				statusNode.textContent = error.message || '文章保存失败';
 				saveButton.disabled = false;
 			}
 		});

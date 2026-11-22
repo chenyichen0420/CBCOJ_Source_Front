@@ -104,6 +104,7 @@
 						<h2>题解</h2>
 						<button type="button" class="btn" id="toggle-problem-solutions"
 							aria-expanded="false" aria-controls="problem-solutions-list">显示题解列表</button>
+						<p id="problem-solutions-status" class="text-secondary" role="status"></p>
 						<ul id="problem-solutions-list" hidden>
 							<% if (problemSolutions && problemSolutions.length) { %>
 								<% problemSolutions.forEach(solution => { %>
@@ -125,11 +126,40 @@
 		const problemId = "<%= problem.id %>";
 		const solutionToggle = document.getElementById('toggle-problem-solutions');
 		const solutionList = document.getElementById('problem-solutions-list');
-		solutionToggle.addEventListener('click', () => {
+		const solutionStatus = document.getElementById('problem-solutions-status');
+		let solutionsLoaded = false;
+		solutionToggle.addEventListener('click', async () => {
 			const showList = solutionList.hidden;
 			solutionList.hidden = !showList;
-			solutionToggle.textContent = showList ? '隐藏题目列表' : '显示题解列表';
+			solutionToggle.textContent = showList ? '隐藏题解列表' : '显示题解列表';
 			solutionToggle.setAttribute('aria-expanded', String(showList));
+			if (!showList || solutionsLoaded) return;
+			solutionStatus.textContent = '';
+			try {
+				const response = await fetch(`/api/problems/${encodeURIComponent(problemId)}/solutions`);
+				const result = await response.json();
+				if (!response.ok || result.status !== 'Y')
+					throw new Error(result.error || '题解列表加载失败');
+				solutionList.replaceChildren();
+				if (!result.solutions.length) {
+					const empty = document.createElement('li');
+					empty.textContent = '暂无题解';
+					solutionList.appendChild(empty);
+				} else {
+					for (const solution of result.solutions) {
+						const item = document.createElement('li');
+						const link = document.createElement('a');
+						link.href = `/article/${encodeURIComponent(solution.id)}`;
+						link.textContent = solution.title;
+						item.appendChild(link);
+						solutionList.appendChild(item);
+					}
+				}
+				solutionsLoaded = true;
+				solutionStatus.textContent = '';
+			} catch (error) {
+				solutionStatus.textContent = error.message || '题解列表加载失败';
+			}
 		});
 	</script>
 	<script type="text/javascript" src="/assets/checklogin.min.js"></script>

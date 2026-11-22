@@ -1,4 +1,7 @@
 <!DOCTYPE html>
+<% const effectiveArticleScope = typeof articleScope === 'undefined' ? 'recent' : articleScope; %>
+<% const effectiveArticlePage = typeof articlePage !== 'undefined' && Number.isSafeInteger(Number(articlePage)) && Number(articlePage) > 0 ? Number(articlePage) : 1; %>
+<% const effectiveCanManageArticles = typeof canManageArticles !== 'undefined' && canManageArticles; %>
 <html lang="zh-CN">
 <head>
 	<meta charset="UTF-8">
@@ -33,20 +36,23 @@
 		<div class="container">
 			<div class="article-list-actions">
 				<div>
-					<h1>文章广场</h1>
-					<p class="text-secondary">这里仅展示公开的“其他”类文章；题解请从题目页面查看。</p>
+					<h1><%= effectiveArticleScope === 'archive' ? '文章归档' : '近期其他文章' %></h1>
+					<p class="text-secondary">索引会公开文章基本信息；非公开文章的正文仅文章管理员和超级管理员可见。题解请从题目页面查看。</p>
 				</div>
-				<% if (canManageArticles) { %>
-					<a href="/article/new" class="btn btn-primary">新建文章</a>
-				<% } %>
+				<div class="article-actions">
+					<a href="/articles" class="btn">近期文章</a>
+					<a href="/articles?scope=archive" class="btn">文章归档</a>
+					<% if (effectiveCanManageArticles && effectiveArticleScope !== 'archive') { %>
+						<a href="/article/new" class="btn btn-primary">新建文章</a>
+					<% } %>
+				</div>
 			</div>
 			<p id="article-list-status" class="text-secondary" role="status">正在加载文章…</p>
 			<div id="article-list" class="article-list"></div>
 			<div id="article-pagination" class="pagination"></div>
 			<div id="article-page-data" hidden
-				data-articles="<%= JSON.stringify(articles) %>"
-				data-total-pages="<%= totalPages %>"
-				data-error="<%= articleListError %>"></div>
+				data-scope="<%= effectiveArticleScope %>"
+				data-page="<%= effectiveArticlePage %>"></div>
 		</div>
 	</main>
 	<script src="/assets/checklogin.min.js"></script>
@@ -55,7 +61,8 @@
 		const statusNode = document.getElementById('article-list-status');
 		const paginationNode = document.getElementById('article-pagination');
 		const pageData = document.getElementById('article-page-data');
-		const currentPage = Number(new URLSearchParams(location.search).get('page') || 1);
+		const currentPage = Number(pageData.dataset.page);
+		const scope = pageData.dataset.scope;
 
 		function renderArticle(article) {
 			const item = document.createElement('article');
@@ -74,7 +81,8 @@
 			const meta = document.createElement('p');
 			meta.className = 'article-item-meta';
 			const author = article.author && article.author.username ? article.author.username : '未知';
-			meta.textContent = `${author} · ${article.updated_at ? new Date(article.updated_at).toLocaleString('zh-CN') : '日期未知'}`;
+			const visibility = article.is_public ? '公开' : '非公开';
+			meta.textContent = `${author} · ${visibility} · ${article.updated_at ? new Date(article.updated_at).toLocaleString('zh-CN') : '日期未知'}`;
 			item.appendChild(meta);
 			articleList.appendChild(item);
 		}
@@ -84,7 +92,9 @@
 			if (!Number.isInteger(totalPages) || totalPages < 2) return;
 			for (let value = 1; value <= totalPages; value++) {
 				const link = document.createElement('a');
-				link.href = `/articles?page=${value}`;
+				link.href = scope === 'archive'
+					? `/articles?scope=archive&page=${value}`
+					: `/articles?page=${value}`;
 				link.textContent = String(value);
 				if (value === page) {
 					link.setAttribute('aria-current', 'page');
@@ -94,17 +104,23 @@
 			}
 		}
 
-		function loadArticles() {
+		async function loadArticles() {
 			if (!Number.isSafeInteger(currentPage) || currentPage < 1) {
 				statusNode.textContent = '页码无效';
 				return;
 			}
 			try {
-				const articles = JSON.parse(pageData.dataset.articles)
-					.filter(article => article.type === 'other' && article.is_public);
-				articles.forEach(renderArticle);
-				statusNode.textContent = pageData.dataset.error || (articles.length ? '' : '暂无公开文章');
-				renderPagination(currentPage, Number(pageData.dataset.totalPages) || 1);
+				const query = new URLSearchParams({
+					page: String(currentPage),
+					page_size: '20',
+					scope
+				});
+				const response = await fetch(`/api/articles?${query}`);
+				const result = await response.json();
+				if (!response.ok || result.status !== 'Y') throw new Error(result.error || '文章列表加载失败');
+				result.articles.forEach(renderArticle);
+				statusNode.textContent = result.articles.length ? '' : '暂无文章';
+				renderPagination(result.page, result.total_pages);
 			} catch (error) {
 				statusNode.textContent = error.message || '文章列表加载失败';
 			}

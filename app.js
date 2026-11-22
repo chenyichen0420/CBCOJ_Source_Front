@@ -527,14 +527,19 @@ app.get('/problem/edit/:id', requireLoginPage, requirePermission('can_manage_pro
 
 // 文章广场仅显示“其他”类型文章；列表由文章 API 提供。
 app.get('/articles', requireLoginPage, async (req, res) => {
+	const page = req.query.page === undefined ? 1 : Number(req.query.page);
+	const pageErr = validateInt(page, { positive: true, min: 1, max: 2147483647 });
+	if (pageErr) return res.status(400).send(`page: ${pageErr}`);
+	const scope = req.query.scope === undefined ? 'recent' : req.query.scope;
+	if (scope !== 'recent' && scope !== 'archive')
+		return res.status(400).send('scope 必须为 recent 或 archive');
 	const isAdmin = await checkAdmin(req);
 	res.render('articles', {
 		navigation: isAdmin ? navigationAdmin : navigation,
 		user: req.user,
 		canManageArticles: await checkPermission(req.user.id, 'can_manage_articles'),
-		articles: [],
-		totalPages: 1,
-		articleListError: '文章数据服务尚未接入中间件'
+		articleScope: scope,
+		articlePage: page
 	});
 });
 
@@ -569,8 +574,6 @@ app.get('/article/:id', requireLoginPage, async (req, res) => {
 		user: req.user,
 		articleId: Number(req.params.id),
 		canManageArticles: await checkPermission(req.user.id, 'can_manage_articles'),
-		articleData: null,
-		articleLoadError: '文章数据服务尚未接入中间件'
 	});
 });
 

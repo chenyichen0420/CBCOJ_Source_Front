@@ -724,7 +724,11 @@ function parseUserId(value) {
 }
 
 async function accountRequest(command, params) {
+	//console.log(command)
+	//console.log(params)
 	const response = await pool.getAccount().send(command, pool.packParams(params));
+	//console.log(response.command)
+	//console.log(pool.parsePack(response.data))
 	if (response.command !== 'Y') {
 		const parts = pool.parsePack(response.data);
 		throw new Error(parts[0] ? parts[0].toString('utf8') : '账户服务请求失败');

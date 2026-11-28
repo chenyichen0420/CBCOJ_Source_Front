@@ -7,9 +7,9 @@
 	<link rel="stylesheet" href="/assets/base.css">
 	<link rel="stylesheet" href="/assets/components.css">
 	<link rel="stylesheet" href="/assets/layout.css">
+	<link rel="stylesheet" href="/assets/highlight-github-dark.min.css">
+	<link rel="stylesheet" href="/assets/markdown-code.css">
 	<style>
-		pre.code { white-space: pre-wrap; word-wrap: break-word; overflow-wrap: break-word; background-color: var(--card-bg); padding: 12px; border-radius: 6px; border: 1px solid var(--border-color); max-width: 100%; overflow-x: auto; background-color: rgba(0,0,0,.25); }
-		pre.code code { display: block; font-family: monospace; font-size: 14px; line-height: 1.5; }
 		.testcase-card { border-left: 4px solid; margin-bottom: 12px; padding: 8px 12px; background: var(--bg-secondary); border-radius: 4px; }
 		.testcase-card-header { display: flex; justify-content: space-between; }
 		.testcase-title { font-weight: bold; }
@@ -87,7 +87,7 @@
 						<% if (sourceCode !== null) { %>
 							<details>
 								<summary>源代码</summary>
-								<pre class="code"><code><%= sourceCode %></code></pre>
+								<pre data-language="cpp"><code class="language-cpp"><%= sourceCode %></code></pre>
 							</details>
 						<% } else { %>
 							<p>该用户未公开源代码。</p>
@@ -126,5 +126,7 @@
 	<script type="text/javascript" src="/assets/checklogin.min.js"></script>
 	<script src="/assets/avatar.js"></script>
 	<script src="/assets/dynamic-styles.js"></script>
+	<script src="/assets/highlight.min.js"></script>
+	<script src="/assets/markdown-renderer.js"></script>
 </body>
 </html>

@@ -10,6 +10,8 @@
 	<link rel="stylesheet" href="/assets/base.css">
 	<link rel="stylesheet" href="/assets/components.css">
 	<link rel="stylesheet" href="/assets/layout.css">
+	<link rel="stylesheet" href="/assets/highlight-github-dark.min.css">
+	<link rel="stylesheet" href="/assets/markdown-code.css">
 </head>
 <body>
 	<nav>
@@ -46,9 +48,9 @@
 						<h3>样例</h3>
 						<% problem.sample.forEach((sample, idx) => { %>
 							<h4>样例输入 <%= idx+1 %></h4>
-							<pre class="card" style="margin:5px 5px 10px 5px; padding:5px; white-space:pre-wrap; overflow-x:auto;"><%= sample.input %></pre>
+							<pre data-language="text"><code><%= sample.input %></code></pre>
 							<h4>样例输出 <%= idx+1 %></h4>
-							<pre class="card" style="margin:5px 5px 10px 5px; padding:5px; white-space:pre-wrap; overflow-x:auto;"><%= sample.output %></pre>
+							<pre data-language="text"><code><%= sample.output %></code></pre>
 						<% }) %>
 					</div>
 					<div id="hint"><h3>提示</h3><div><textarea class="raw-markdown" hidden><%= problem.hint || '' %></textarea></div></div>
@@ -121,6 +123,7 @@
 	</main>
 
 	<script src="/assets/auto-render.min.js"></script>
+	<script src="/assets/highlight.min.js"></script>
 	<script src="/assets/markdown-renderer.js"></script>
 	<script>
 		const problemId = "<%= problem.id %>";

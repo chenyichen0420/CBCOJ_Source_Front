@@ -1,0 +1,118 @@
+.markdown-inline-code {
+	display: inline;
+	padding: 0.08em 0.32em;
+	border: 1px solid var(--border-medium);
+	border-radius: 0;
+	background: var(--bg-tertiary);
+	color: var(--text-primary);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.9em;
+	line-height: inherit;
+	vertical-align: baseline;
+	overflow-wrap: anywhere;
+}
+
+#description .markdown-inline-code {
+	border-radius: 0;
+	line-height: inherit;
+	vertical-align: baseline;
+}
+
+.code-block {
+	margin: 1rem 0;
+	overflow: hidden;
+	border: 1px solid var(--border-medium);
+	border-radius: 0;
+	background: var(--bg-secondary);
+}
+
+.code-block-header {
+	display: flex;
+	min-height: 36px;
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 10px;
+	border-bottom: 1px solid var(--border-light);
+	background: rgba(255, 255, 255, 0.04);
+}
+
+.code-block-language {
+	color: var(--text-secondary);
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.8rem;
+	font-weight: 600;
+	text-transform: uppercase;
+}
+
+.code-block-copy {
+	width: auto;
+	margin: 0;
+	padding: 4px 10px;
+	border: 1px solid var(--border-medium);
+	border-radius: 0;
+	background: var(--bg-tertiary);
+	font-size: 0.8rem;
+	transform: none;
+}
+
+.code-block-copy:hover,
+.code-block-copy:active {
+	transform: none;
+}
+
+.code-block-copy.copied {
+	border-color: var(--success);
+	color: var(--success);
+}
+
+.code-block-copy.copy-failed {
+	border-color: var(--danger);
+	color: var(--danger);
+}
+
+.code-block pre,
+#description .code-block pre {
+	max-width: 100%;
+	margin: 0;
+	padding: 12px;
+	overflow-x: auto;
+	border: 0;
+	border-radius: 0;
+	background: #0d1117;
+	color: #e6edf3;
+	font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+	font-size: 0.9rem;
+	line-height: 1.55;
+	white-space: pre;
+	tab-size: 4;
+}
+
+.code-block pre code,
+.code-block pre code.hljs,
+#description .code-block pre code {
+	display: block;
+	padding: 0;
+	border: 0;
+	border-radius: 0;
+	background: transparent;
+	color: inherit;
+	font: inherit;
+	line-height: inherit;
+	white-space: inherit;
+}
+
+.code-block pre code.hljs {
+	background: transparent !important;
+}
+
+.code-block .hljs {
+	color: #e6edf3;
+}
+
+@media (max-width: 640px) {
+	.code-block pre {
+		padding: 10px;
+		font-size: 0.82rem;
+	}
+}

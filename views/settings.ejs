@@ -115,8 +115,7 @@
 
 		// 加载用户当前信息
 		(async () => {
-			const cookie = getcookie();
-			const resp = await fetch(`/api/getinfoshort?key=${encodeURIComponent(cookie)}`);
+			const resp = await fetch('/api/getinfoshort?key=me');
 			const data = await resp.json();
 			if (data.status === 'Y') {
 				currentUserId = data.uid;
@@ -148,14 +147,13 @@
 			const slogan = document.getElementById('slogan').value;
 			const newPassword = document.getElementById('new-password').value;
 			const oldPassword = document.getElementById('old-password').value;
-			const cookie = getcookie();
 			const infoMsg = document.getElementById('info-msg');
 			if (newPassword && !oldPassword) {
 				setMessage(infoMsg, '修改密码时必须填写原密码', true);
 				return;
 			}
 			try {
-				const payload = { cookie, usrname, publiccode: pubcode, slogan };
+				const payload = { usrname, publiccode: pubcode, slogan };
 				if (newPassword) {
 					if (newPassword.length > 100 || oldPassword.length > 100)
 						throw new Error('密码长度不能超过 100 个字符');

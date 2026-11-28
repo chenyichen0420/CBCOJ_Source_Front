@@ -38,10 +38,7 @@ document.getElementById('submit-form')?.addEventListener('submit', async functio
     const submitMsg = document.getElementById('submit-message');
     if (!submitMsg) return;
 
-    // 获取 cookie
-    const cookie = getcookie();
-
-    if (!cookie) {
+    if (!(await checkLogin())) {
         submitMsg.textContent = '请先登录';
         return;
     }
@@ -75,11 +72,10 @@ document.getElementById('submit-form')?.addEventListener('submit', async functio
             submitBtn.textContent = '提交中...';
         }
 
-        const normalPayload = Object.assign({ cookie }, payload);
         const response = await fetch(BASE_URL + '/api/submit', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(normalPayload)
+            body: JSON.stringify(payload)
         });
 
         const text = await response.text();

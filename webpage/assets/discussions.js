@@ -48,8 +48,7 @@ async function getdiscussionlist(page = 1) {
     const paginationDiv = document.getElementById('pagination');
 
     try {
-        // 请求时带上 page 和 perpage
-        const response = await fetch(BASE_URL + `/api/getdisclist?cookie=${getcookie()}&page=${page}&perpage=${perPage}`);
+        const response = await fetch(BASE_URL + `/api/getdisclist?page=${page}&perpage=${perPage}`);
         const data = await response.json();
 
         if (data.status !== 'Y') {
@@ -185,7 +184,6 @@ document.getElementById('new-discussion-form').addEventListener('submit', functi
             'Content-Type': 'application/json'
         },
         body: JSON.stringify({
-            cookie: getcookie(),
             title: encodedTitle,
             content: encodedContent
         })

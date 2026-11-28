@@ -6,6 +6,13 @@ const { requireLogin, requireLoginPage, checkAdmin, getUserByCookie, checkPermis
 const config = require('./config');
 const appPort = config.middleware.appPort;
 const { validateInt, validateString } = require('./validation');
+const {
+	createCsrfToken,
+	getTrustedOrigin,
+	hasTrustedRequestSource,
+	isValidCsrfToken,
+	tokensMatch,
+} = require('./security');
 
 const app = express();
 
@@ -24,16 +31,41 @@ app.locals.escapeHtml = function(str) {
 		.replace(/'/g, '&#39;');
 };
 
-const allowedOrigins = ['https://oj.lzj-blog.top','https://cbcoj.dpdns.org','localhost'];
+const allowedOrigins = ['https://oj.lzj-blog.top','https://cbcoj.dpdns.org'];
+const CSRF_COOKIE = '__Host-csrf_token';
+const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
+const COOKIE_OPTIONS = { secure: true, sameSite: 'lax', path: '/' };
+const CSRF_COOKIE_OPTIONS = { ...COOKIE_OPTIONS, httpOnly: false, maxAge: 24 * 60 * 60 * 1000 };
+
+function readCookie(req, name) {
+	const cookies = req.headers.cookie;
+	if (typeof cookies !== 'string') return null;
+	for (const item of cookies.split(';')) {
+		const separator = item.indexOf('=');
+		if (separator < 0 || item.slice(0, separator).trim() !== name) continue;
+		try {
+			return decodeURIComponent(item.slice(separator + 1).trim());
+		} catch (_) {
+			return null;
+		}
+	}
+	return null;
+}
 
 // ---------- 原有中间件 ----------
 app.use((req, res, next) => {
 	const origin = req.headers.origin;
-	const isAllowedOrigin = Boolean(origin && allowedOrigins.includes(origin));
+	const isAllowedOrigin = Boolean(origin && getTrustedOrigin(origin, allowedOrigins, true));
+	const requireSource = MUTATING_METHODS.has(req.method);
+	if (!hasTrustedRequestSource(req, allowedOrigins, requireSource)) {
+		return res.status(403).json({ status: 'N', error: '请求来源不受信任' });
+	}
+	res.vary('Origin');
 	if (isAllowedOrigin) {
 		res.header('Access-Control-Allow-Origin', origin);
-		res.header('Access-Control-Allow-Headers', 'Authorization, priority, Origin, X-Requested-With, Content-Type, Accept');
-		res.header('Access-Control-Allow-Methods', '*');
+		res.header('Access-Control-Allow-Credentials', 'true');
+		res.header('Access-Control-Allow-Headers', 'Authorization, priority, Origin, X-Requested-With, Content-Type, Accept, X-CSRF-Token');
+		res.header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
 		res.header('Access-Control-Max-Age', '600');
 	}
 	if (req.method === 'OPTIONS') {
@@ -45,6 +77,18 @@ app.use((req, res, next) => {
 const BODY_LIMIT = '128kb';
 app.use(express.json({ limit: BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: BODY_LIMIT }));
+
+app.use((req, res, next) => {
+	const cookieToken = readCookie(req, CSRF_COOKIE);
+	const token = isValidCsrfToken(cookieToken) ? cookieToken : createCsrfToken();
+	res.cookie(CSRF_COOKIE, token, CSRF_COOKIE_OPTIONS);
+
+	if (MUTATING_METHODS.has(req.method) &&
+		(!isValidCsrfToken(cookieToken) || !tokensMatch(cookieToken, req.get('x-csrf-token')))) {
+		return res.status(403).json({ status: 'N', error: 'CSRF token 无效，请刷新页面后重试' });
+	}
+	next();
+});
 
 app.use((req, res, next) => {
 	req.injections = req.injections || {};
@@ -165,23 +209,7 @@ app.use((req, res, next) => {
 
 // 用户信息获取与设置中间件，顺序不可调整！先于所有动态资源逻辑
 app.use(async (req, res, next) => {
-	let cookie = null;
-	if (req.headers.cookie) {
-		const match = req.headers.cookie.match(/(?:^|;\s*)user_cookie=([^;]*)/);
-		if (match) {
-			try {
-				cookie = decodeURIComponent(match[1]);
-			} catch (_) {
-				cookie = match[1];
-			}
-		}
-	}
-	// 以后需要逐渐缩紧 cookie 来源，限制为 header cookie 获得 same site + CSRF 扩展性
-	else if (req.query && typeof req.query === 'object' && req.query.cookie) {
-		cookie = String(req.query.cookie);
-	} else if (req.body && typeof req.body === 'object' && req.body.cookie) {
-		cookie = String(req.body.cookie);
-	}
+	const cookie = readCookie(req, 'user_cookie');
 
 	req.userCookie = cookie;
 	if (cookie) {

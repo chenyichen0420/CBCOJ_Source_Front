@@ -59,7 +59,6 @@
     <script>
         // 加载已有内容
         (async () => {
-            const cookie = getcookie();
             const resp = await fetch(`/api/profile/${encodeURIComponent('<%= user.username %>')}`);
             const data = await resp.json();
             if (data.status === 'Y' && data.markdown) {
@@ -87,8 +86,7 @@
         document.getElementById('profile-form').addEventListener('submit', async (e) => {
             e.preventDefault();
             const markdown = document.getElementById('markdown').value;
-            const cookie = getcookie();
-            const resp = await fetch('/api/profile/edit?cookie=' + cookie, {
+            const resp = await fetch('/api/profile/edit', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ markdown })

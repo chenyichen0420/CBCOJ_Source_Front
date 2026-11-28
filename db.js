@@ -45,6 +45,9 @@ function packParams(arr) {
 }
 
 function parsePack(data) {
+	if (!Buffer.isBuffer(data)) {
+		throw new TypeError('parsePack: data must be a Buffer');
+	}
 	const result = [];
 	let i = 0;
 	while (i < data.length) {
@@ -53,12 +56,16 @@ function parsePack(data) {
 		if (first >= 0x80) {
 			len = 256 - first;
 		} else {
-			if (i + 2 >= data.length) break;
+			if (i + 1 >= data.length) {
+				throw new Error('Malformed packed parameters: incomplete length prefix');
+			}
 			const b1 = data[i++];
 			const b2 = data[i++];
 			len = (first << 16) | (b1 << 8) | b2;
 		}
-		if (i + len > data.length) break;
+		if (i + len > data.length) {
+			throw new Error('Malformed packed parameters: incomplete value');
+		}
 		result.push(data.slice(i, i + len));
 		i += len;
 	}

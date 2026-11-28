@@ -45,7 +45,6 @@ function escapeHtml(str) {
 
 const urlParams = new URLSearchParams(window.location.search);
 const submissionId = window.location.pathname.split('/').pop();
-const cookie = getcookie();
 if (submissionId !== null) {
 	document.getElementById('PageTitle').textContent = `评测结果 - ${submissionId} - CBCOJ`;
 	document.getElementById('record-content').textContent = '正在加载评测结果...';
@@ -56,7 +55,7 @@ if (submissionId !== null) {
 document.addEventListener('DOMContentLoaded', async () => {
 	const recordcontent = document.getElementById('record-content');
 	try {
-		const response = await fetch(BASE_URL + `/api/record?rid=${submissionId}&cookie=${cookie}`);
+		const response = await fetch(BASE_URL + `/api/record?rid=${submissionId}`);
 		const result = await response.json();
 
 		if (result.status === "Y") {

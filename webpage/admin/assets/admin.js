@@ -38,8 +38,7 @@ async function loadBans() {
 	loading.textContent = '加载中...';
 	container.innerHTML = '';
 	try {
-		const cookie = getcookie();
-		const resp = await fetch(`${BASE_URL}/api/banned-ips?cookie=${cookie}`);
+		const resp = await fetch(`${BASE_URL}/api/banned-ips`);
 		const data = await resp.json();
 		if (data.status !== 'Y') throw new Error(data.error || '查询失败');
 		loading.style.display = 'none';
@@ -54,9 +53,8 @@ async function loadBans() {
 			btn.addEventListener('click', async () => {
 				const ip = btn.dataset.ip;
 				if (!(await modalConfirm('确定解除封禁 ' + ip + ' ?'))) return;
-				const cookie = getcookie();
 				try {
-					const resp = await fetch(`${BASE_URL}/api/ban-ip/${encodeURIComponent(ip)}?cookie=${cookie}`, { method: 'DELETE' });
+					const resp = await fetch(`${BASE_URL}/api/ban-ip/${encodeURIComponent(ip)}`, { method: 'DELETE' });
 					const j = await resp.json();
 					if (j.status === 'Y') { await modalAlert('已解除封禁'); loadBans(); } else await modalAlert('解除失败: ' + (j.error||''));
 				} catch (e) { await modalAlert('请求失败: ' + e.message); }
@@ -102,10 +100,8 @@ document.addEventListener('DOMContentLoaded', async () => {
 
 // 获取当前用户的所有管理权限
 async function getMyPermissions() {
-	const cookie = getcookie();
-	if (!cookie) return {};
 	try {
-		const resp = await fetch(`${BASE_URL}/api/mypermissions?cookie=${cookie}`);
+		const resp = await fetch(`${BASE_URL}/api/mypermissions`);
 		const data = await resp.json();
 		if (data.status === 'Y') return data.permissions;
 		return {};
@@ -117,14 +113,8 @@ async function getMyPermissions() {
 
 // 检查是否为管理员（兼容旧版，实际以权限为准）
 async function checkAdmin() {
-	const cookie = getcookie();
-	if (!cookie) {
-		document.getElementById('admin-content').innerHTML = '<p class="error">请先登录</p>';
-		return false;
-	}
 	try {
-		// 获取用户基本信息
-		const infoResp = await fetch(`${BASE_URL}/api/getinfoshort?key=${cookie}`);
+		const infoResp = await fetch(`${BASE_URL}/api/getinfoshort?key=me`);
 		const infoData = await infoResp.json();
 		if (infoData.status !== 'Y') throw new Error('获取用户信息失败');
 		currentUser = infoData;
@@ -272,9 +262,8 @@ function renderAdminUI() {
 			const ip = document.getElementById('banip-input').value.trim();
 			const reason = document.getElementById('banip-reason').value.trim();
 			if (!ip) { await modalAlert('请输入 IP'); return; }
-			const cookie = getcookie();
 			try {
-				const resp = await fetch(`${BASE_URL}/api/ban-ip?cookie=${cookie}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip, reason }) });
+				const resp = await fetch(`${BASE_URL}/api/ban-ip`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip, reason }) });
 				const j = await resp.json();
 				if (j.status === 'Y') { await modalAlert('封禁成功'); loadBans(); } else await modalAlert('封禁失败: ' + (j.error||''));
 			} catch (e) { await modalAlert('请求失败: ' + e.message); }
@@ -285,9 +274,8 @@ function renderAdminUI() {
 			const ip = document.getElementById('logs-ip-clear').value.trim();
 			if (!ip) { await modalAlert('请输入 IP'); return; }
 			if (!(await modalConfirm('确定清除该 IP 的访问记录吗？此操作将删除访问与安全日志')) ) return;
-			const cookie = getcookie();
 			try {
-				const resp = await fetch(`${BASE_URL}/api/clear-ip-logs?cookie=${cookie}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip }) });
+				const resp = await fetch(`${BASE_URL}/api/clear-ip-logs`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ip }) });
 				const j = await resp.json();
 				if (j.status === 'Y') await modalAlert('已删除条目数: ' + (j.deleted||0)); else await modalAlert('删除失败: ' + (j.error||''));
 			} catch (e) { await modalAlert('请求失败: ' + e.message); }
@@ -312,8 +300,7 @@ async function loadLogs(page) {
 	loading.textContent = '查询中...';
 	container.innerHTML = '';
 	try {
-		const cookie = getcookie();
-		const url = `${BASE_URL}/api/logs?type=${encodeURIComponent(type)}&page=${page}&limit=${limit}&q=${encodeURIComponent(q)}&cookie=${cookie}`;
+		const url = `${BASE_URL}/api/logs?type=${encodeURIComponent(type)}&page=${page}&limit=${limit}&q=${encodeURIComponent(q)}`;
 		const resp = await fetch(url);
 		const data = await resp.json();
 		if (data.status !== 'Y') throw new Error(data.error || '查询失败');
@@ -389,7 +376,7 @@ const userApi = (id, action = '') => `${BASE_URL}/api/user/${id}${action ? `/${a
 async function loadRegistrationVerifier() {
 	const status = document.getElementById('registration-verifier-status');
 	try {
-		const resp = await fetch(`${BASE_URL}/api/registration-verifier?cookie=${getcookie()}`);
+		const resp = await fetch(`${BASE_URL}/api/registration-verifier`);
 		const data = await resp.json();
 		if (!resp.ok || data.status !== 'Y') throw new Error(data.error || '读取验证 UID 失败');
 		document.getElementById('registration-verifier-uid').value = data.uid || '';
@@ -409,7 +396,7 @@ async function saveRegistrationVerifier() {
 	const button = document.getElementById('registration-verifier-save');
 	button.disabled = true;
 	try {
-		const resp = await fetch(`${BASE_URL}/api/registration-verifier?cookie=${getcookie()}`, {
+		const resp = await fetch(`${BASE_URL}/api/registration-verifier`, {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ uid })
@@ -428,9 +415,8 @@ async function saveRegistrationVerifier() {
 
 async function loadUsers(page = 1) {
 	currentUserPage = page;
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/users?cookie=${cookie}&page=${page}`);
+		const resp = await fetch(`${BASE_URL}/api/users?page=${page}`);
 		const data = await resp.json();
 		if (!resp.ok || data.status !== 'Y') throw new Error(data.error || `用户列表请求失败 (${resp.status})`);
 		renderUsersTable(data.users, data.totalPages, data.page);
@@ -473,7 +459,7 @@ function renderUsersTable(users, totalPages, page) {
 }
 
 async function refreshUserInfo(userId) {
-	const resp = await fetch(`${userApi(userId)}?cookie=${getcookie()}`);
+	const resp = await fetch(userApi(userId));
 	const data = await resp.json();
 	if (!resp.ok || data.status !== 'Y' || !data.user) {
 		throw new Error(data.error || `用户信息刷新失败 (${resp.status})`);
@@ -494,7 +480,7 @@ async function updateUserPermission(checkbox) {
 	const endpoint = permission === 'LOCK_USER_BANNED' ? 'ban' :
 		permission.startsWith('ADMIN_') ? 'adjadmin' : 'adjperm';
 	try {
-		const resp = await fetch(`${userApi(checkbox.dataset.userId, endpoint)}?cookie=${getcookie()}`, {
+		const resp = await fetch(userApi(checkbox.dataset.userId, endpoint), {
 			method: 'POST', headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify({ permission, value: checkbox.checked ? 1 : 0 })
 		});
@@ -515,9 +501,8 @@ const problemLimit = 10;
 
 async function loadProblems(page) {
 	currentProblemPage = page;
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/problems?cookie=${cookie}&page=${page}&limit=${problemLimit}`);
+		const resp = await fetch(`${BASE_URL}/api/problems?page=${page}&limit=${problemLimit}`);
 		const data = await resp.json();
 		if (data.status !== 'Y') throw new Error(data.error);
 		renderProblemsTable(data.problems, data.totalPages);
@@ -577,9 +562,8 @@ function renderProblemsTable(problems, totalPages) {
 
 async function deleteProblem(id) {
 	if (!(await modalConfirm('确定删除该题目吗？'))) return;
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/problem/${id}?cookie=${cookie}`, { method: 'DELETE' });
+		const resp = await fetch(`${BASE_URL}/api/problem/${id}`, { method: 'DELETE' });
 		const data = await resp.json();
 		if (data.status === 'Y') {
 			await modalAlert('删除成功');
@@ -598,9 +582,8 @@ const contestLimit = 10;
 
 async function loadContests(page) {
 	currentContestPage = page;
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/contests?cookie=${cookie}&page=${page}&limit=${contestLimit}`);
+		const resp = await fetch(`${BASE_URL}/api/contests?page=${page}&limit=${contestLimit}`);
 		const data = await resp.json();
 		if (data.status !== 'Y') throw new Error(data.error);
 		renderContestsTable(data.contests, data.totalPages);
@@ -655,9 +638,8 @@ function renderContestsTable(contests, totalPages) {
 }
 
 async function getAllProblems() {
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/problems/all?cookie=${cookie}`);
+		const resp = await fetch(`${BASE_URL}/api/problems/all`);
 		const data = await resp.json();
 		if (data.status === 'Y') return data.problems;
 		return [];
@@ -676,9 +658,8 @@ async function showContestModal(contest = null) {
 
 	let selectedProblemIds = [];
 	if (contest && contest.id) {
-		const cookie = getcookie();
 		try {
-			const resp = await fetch(`${BASE_URL}/api/contests/${contest.id}/problems?cookie=${cookie}`);
+			const resp = await fetch(`${BASE_URL}/api/contests/${contest.id}/problems`);
 			const data = await resp.json();
 			if (data.status === 'Y') selectedProblemIds = data.problem_ids;
 		} catch (e) {}
@@ -733,10 +714,9 @@ async function showContestModal(contest = null) {
 			alert('请填写完整信息并至少选择一道题目');
 			return;
 		}
-		const cookie = getcookie();
 		const url = contest ?
-			`${BASE_URL}/api/contests/${contest.id}?cookie=${cookie}` :
-			`${BASE_URL}/api/contests?cookie=${cookie}`;
+			`${BASE_URL}/api/contests/${contest.id}` :
+			`${BASE_URL}/api/contests`;
 		const method = contest ? 'PUT' : 'POST';
 		try {
 			const resp = await fetch(url, {
@@ -761,9 +741,8 @@ async function showContestModal(contest = null) {
 function showAddContestModal() { showContestModal(); }
 
 async function editContest(id) {
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/contests/${id}?cookie=${cookie}`);
+		const resp = await fetch(`${BASE_URL}/api/contests/${id}`);
 		const data = await resp.json();
 		if (data.status === 'Y') showContestModal(data);
 		else alert('获取比赛失败: ' + data.error);
@@ -774,9 +753,8 @@ async function editContest(id) {
 
 async function deleteContest(id) {
 	if (!(await modalConfirm('确定删除该比赛吗？'))) return;
-	const cookie = getcookie();
 	try {
-		const resp = await fetch(`${BASE_URL}/api/contests/${id}?cookie=${cookie}`, { method: 'DELETE' });
+		const resp = await fetch(`${BASE_URL}/api/contests/${id}`, { method: 'DELETE' });
 		const data = await resp.json();
 		if (data.status === 'Y') {
 			await modalAlert('删除成功');

@@ -34,7 +34,6 @@ document.addEventListener('submit', function(e) {
 					'Content-Type': 'application/json'
 				},
 				body: JSON.stringify({
-					cookie: getcookie(),
 					cid: discussionId,
 					content: encodedMessage // 发送编码后的内容
 				})

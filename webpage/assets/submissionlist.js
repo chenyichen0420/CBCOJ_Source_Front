@@ -8,7 +8,7 @@ document.addEventListener("DOMContentLoaded", async(e) => {
 	const perPage = 10;
 	async function loadSubmissions(page) {
 		try {
-			const response = await fetch(BASE_URL + `/api/recordlist?target=${target}&page=${page}&cookie=${getcookie()}`);
+			const response = await fetch(BASE_URL + `/api/recordlist?target=${target}&page=${page}`);
 			const data = await response.json();
 			if (data.status !== 'Y') {
 				console.error('Failed to load submissions:', data.error);

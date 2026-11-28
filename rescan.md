@@ -26,7 +26,7 @@
 
 **结论：确实需要修正。**
 
-- 登录成功后，前端直接通过 `document.cookie` 设置 `user_cookie`，没有 HttpOnly、Secure 或明确的 SameSite 属性。[login.js](webpage/assets/login.js#L1)
+- 登录成功后，前端直接通过 `document.cookie` 设置 `user_cookie`，没有 HttpOnly、Secure 或明确的 SameSite 属性。[登录页面](views/login.ejs)
 - 全局中间件允许从 `req.query.cookie` 或 `req.body.cookie` 读取身份：[app.js](app.js#L167)
 - 前端还会主动把 cookie 放入 query 或 JSON/body，例如提交代码、讨论、新建和个人设置相关请求。[problem.js](webpage/assets/problem.js#L79)、[discussions.js](webpage/assets/discussions.js#L52)、[settings.ejs](views/settings.ejs#L151)
 
@@ -151,3 +151,12 @@
 | P2 | 登录流程、nonce 和会话生命周期需要统一 | 应尽快修正 |
 
 结论：本次复扫确认需要修正的核心问题只有 **CSRF 防护、会话 cookie 生命周期与来源、CORS 收紧和安全响应策略**。原扫描报告中的路径穿越、Markdown XSS、前端纵向提权结论均不成立；SSRF 同样不存在。
+
+## 修复记录
+
+- 所有 POST、PUT、PATCH、DELETE 请求现在必须携带签名 CSRF token，并通过可信来源检查；Origin/Referer（如同时提供则两者都校验）仅接受 CORS 白名单中的两个完整源或本地网络地址。
+- CORS 仅开放实际使用的 HTTP 方法、显式允许 credentials 和 CSRF 请求头，并返回 `Vary: Origin`。
+- 登录成功后由服务端设置 `HttpOnly; Secure; SameSite=Lax` 会话 cookie，浏览器 cookie 有效期固定为 24 小时；退出接口清除会话 cookie。身份不再从 URL 或请求体读取。
+- 前端 API 请求改用浏览器自动附带的会话 cookie，写请求统一由 fetch 包装器附加 CSRF 请求头。
+
+上述 CSRF、来源校验和会话 cookie/传输问题已在代码中修复。CSP、`nosniff`、frame protection 和静态目录加固仍属于本报告列出的独立加固项，不在本次修复范围内。

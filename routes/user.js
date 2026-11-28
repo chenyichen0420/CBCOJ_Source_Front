@@ -4,12 +4,19 @@ const router = express.Router();
 const { packParams, parsePack } = require('../db');
 const pool = require('../db');
 const crypto = require('crypto');
-const { getUserByCookie, requireLogin, getUserPermissions, currentNonce, verifyNonce, tryAcquireNonceSlot, SLOT_SECONDS, ALLOWED_PAST_SLOTS } = require('../auth');
+const { requireLogin, getUserPermissions, currentNonce, verifyNonce, tryAcquireNonceSlot, SLOT_SECONDS, ALLOWED_PAST_SLOTS } = require('../auth');
 const logger = require('../logger');
 const multer = require('multer');
 const { validateInt, validateString, contentLengthGuard } = require('../validation');
 
 const MAX_FORM_BODY_BYTES = 128 * 1024;
+const SESSION_COOKIE_OPTIONS = {
+	httpOnly: true,
+	secure: true,
+	sameSite: 'lax',
+	path: '/',
+	maxAge: 24 * 60 * 60 * 1000,
+};
 const MAX_AVATAR_URL_LENGTH = 512;
 const upload = multer({
 	limits: {
@@ -106,7 +113,8 @@ router.post('/login', async (req, res) => {
 		const parts = parsePack(resp.data);
 		if (resp.command === 'Y') {
 			await logger.logSecurity(null, username, ip, 'login_success');
-			return res.json({ status: 'Y', cookie: parts[0].toString('utf8') });
+			res.cookie('user_cookie', parts[0].toString('utf8'), SESSION_COOKIE_OPTIONS);
+			return res.json({ status: 'Y' });
 		}
 		await logger.logSecurity(null, username, ip, 'login_fail', null, 'Middleware rejected');
 		return res.json({ status: 'N', error: '用户名或密码错误' });
@@ -117,22 +125,32 @@ router.post('/login', async (req, res) => {
 	}
 });
 
+router.post('/logout', (req, res) => {
+	res.clearCookie('user_cookie', {
+		httpOnly: true,
+		secure: true,
+		sameSite: 'lax',
+		path: '/',
+	});
+	res.clearCookie('__Host-csrf_token', {
+		secure: true,
+		sameSite: 'lax',
+		path: '/',
+	});
+	return res.json({ status: 'Y' });
+});
+
 // ---------- 验证 cookie ----------
 router.get('/verifycookie', async (req, res) => {
-	const cookie = req.userCookie;
-	const cErr = validateString(cookie, { minLen: 1, maxLen: 200 });
-	if (cErr) return res.json({ status: 'N' });
-	try {
-		const user = await getUserByCookie(cookie);
-		res.json({ status: user ? 'Y' : 'N' });
-	} catch (err) {
-		res.json({ status: 'N' });
-	}
+	res.json({ status: req.user ? 'Y' : 'N' });
 });
 
 // ---------- 获取用户信息 ----------
 router.get('/getinfoshort', async (req, res) => {
-	const key = req.query.key;
+	if (req.query.key === 'me' && !req.user) {
+		return res.status(401).json({ status: 'N', error: '请先登录' });
+	}
+	const key = req.query.key === 'me' ? req.user.username : req.query.key;
 	const keyErr = validateString(key, { minLen: 1, maxLen: 200 });
 	if (keyErr) return res.json({ status: 'N', error: `key: ${keyErr}` });
 

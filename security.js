@@ -48,6 +48,13 @@ function hasTrustedRequestSource(req, allowedOrigins, requireSource = false) {
 	return !requireSource || Boolean(originValue || refererValue);
 }
 
+function shouldIssueCsrfCookie(req) {
+	const accept = req.get('accept') || '';
+	return req.method === 'GET' &&
+		!req.path.startsWith('/api/') &&
+		/(?:^|,)\s*text\/html(?:\s*;|,|$)/i.test(accept);
+}
+
 function createCsrfToken() {
 	const nonce = crypto.randomBytes(32).toString('base64url');
 	const signature = crypto.createHmac('sha256', csrfSecret).update(nonce).digest('hex');
@@ -78,5 +85,6 @@ module.exports = {
 	hasTrustedRequestSource,
 	isLocalAddress,
 	isValidCsrfToken,
+	shouldIssueCsrfCookie,
 	tokensMatch,
 };

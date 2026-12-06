@@ -91,10 +91,6 @@ function modalPrompt(msg, defaultVal) {
 
 // 页面加载时检查登录和权限
 document.addEventListener('DOMContentLoaded', async () => {
-	if (!(await checkLogin())) {
-		window.location.href = '/login';
-		return;
-	}
 	await initAdmin();
 });
 
@@ -114,13 +110,14 @@ async function getMyPermissions() {
 // 检查是否为管理员（兼容旧版，实际以权限为准）
 async function checkAdmin() {
 	try {
-		const infoResp = await fetch(`${BASE_URL}/api/getinfoshort?key=me`);
+		const [infoResp, permissions] = await Promise.all([
+			fetch(`${BASE_URL}/api/getinfoshort?key=me`),
+			getMyPermissions()
+		]);
 		const infoData = await infoResp.json();
 		if (infoData.status !== 'Y') throw new Error('获取用户信息失败');
 		currentUser = infoData;
-
-		// 获取权限
-		currentUserPerms = await getMyPermissions();
+		currentUserPerms = permissions;
 
 		const hasAnyPerm = currentUserPerms.can_manage_users ||
 						   currentUserPerms.can_manage_problems ||
@@ -650,20 +647,21 @@ async function getAllProblems() {
 }
 
 async function showContestModal(contest = null) {
-	const allProblems = await getAllProblems();
+	const [allProblems, selectedProblemIds] = await Promise.all([
+		getAllProblems(),
+		contest && contest.id
+			? fetch(`${BASE_URL}/api/contests/${contest.id}/problems`)
+				.then(async response => {
+					const data = await response.json();
+					return data.status === 'Y' ? data.problem_ids : [];
+				})
+				.catch(() => [])
+			: Promise.resolve([])
+	]);
 	const modal = document.createElement('div');
 	modal.className = 'modal';
 	const startTime = contest ? new Date(contest.start_time).toISOString().slice(0, 16) : '';
 	const endTime = contest ? new Date(contest.end_time).toISOString().slice(0, 16) : '';
-
-	let selectedProblemIds = [];
-	if (contest && contest.id) {
-		try {
-			const resp = await fetch(`${BASE_URL}/api/contests/${contest.id}/problems`);
-			const data = await resp.json();
-			if (data.status === 'Y') selectedProblemIds = data.problem_ids;
-		} catch (e) {}
-	}
 
 	let problemsHtml = '';
 	allProblems.forEach(p => {

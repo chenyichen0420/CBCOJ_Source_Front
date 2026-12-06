@@ -123,21 +123,19 @@
 				document.getElementById('pubcode').value = data.pubcode || '';
 				document.getElementById('slogan').value = data.slogan || '';
 				// 加载个人主页内容
-				try {
-					const pResp = await fetch(`/api/profile/${data.username}`);
-					const pjson = await pResp.json();
-					if (pjson.status === 'Y') {
-						document.getElementById('profile_markdown').value = pjson.markdown || '';
-					}
-				} catch (e) { }
-				try {
-					const avatarResp = await fetch(`/api/avatar-url/${encodeURIComponent(data.username)}`);
-					const avatarData = await avatarResp.json();
-					if (avatarData.status === 'Y' && typeof avatarData.avatar_url === 'string')
-						document.getElementById('avatar-url').value = avatarData.avatar_url;
-				} catch (e) {
-					console.error('头像 URL 加载失败:', e);
-				}
+				const [profileResult, avatarResult] = await Promise.allSettled([
+					fetch(`/api/profile/${encodeURIComponent(data.username)}`).then(response => response.json()),
+					fetch(`/api/avatar-url/${encodeURIComponent(data.username)}`).then(response => response.json())
+				]);
+				if (profileResult.status === 'fulfilled' && profileResult.value.status === 'Y')
+					document.getElementById('profile_markdown').value = profileResult.value.markdown || '';
+				else if (profileResult.status === 'rejected')
+					console.error('个人主页内容加载失败:', profileResult.reason);
+				if (avatarResult.status === 'fulfilled' && avatarResult.value.status === 'Y' &&
+					typeof avatarResult.value.avatar_url === 'string')
+					document.getElementById('avatar-url').value = avatarResult.value.avatar_url;
+				else if (avatarResult.status === 'rejected')
+					console.error('头像 URL 加载失败:', avatarResult.reason);
 			}
 		})();
 		document.getElementById('info-form').addEventListener('submit', async (e) => {

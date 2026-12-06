@@ -6,11 +6,13 @@ const { requireLogin, requireLoginPage, checkAdmin, getUserByCookie, checkPermis
 const config = require('./config');
 const appPort = config.middleware.appPort;
 const { validateInt, validateString } = require('./validation');
+const { createApiCacheMiddleware } = require('./cache-policy');
 const {
 	createCsrfToken,
 	getTrustedOrigin,
 	hasTrustedRequestSource,
 	isValidCsrfToken,
+	shouldIssueCsrfCookie,
 	tokensMatch,
 } = require('./security');
 
@@ -19,6 +21,25 @@ const app = express();
 // 设置模板引擎
 app.set('view engine', 'ejs');
 app.set('views', path.join(__dirname, 'views'));
+
+// 静态资源不需要身份验证或 CSRF Cookie，直接返回可被 CDN 缓存的响应。
+app.use('/assets', express.static(path.join(__dirname, 'webpage/assets'), {
+	maxAge: '15m',
+	etag: true,
+	lastModified: true
+}));
+app.use('/admin/assets', express.static(path.join(__dirname, 'webpage/admin/assets'), {
+	maxAge: '15m',
+	etag: true,
+	lastModified: true
+}));
+app.use(express.static(path.join(__dirname, 'webpage'), {
+	index: false,
+	extensions: ['txt', 'xml', 'ico', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'zip', 'rar', 'tar', 'gz'],
+	maxAge: '15m',
+	etag: true,
+	lastModified: true
+}));
 
 // 全局辅助函数：HTML 转义，防止 XSS
 app.locals.escapeHtml = function(str) {
@@ -57,10 +78,11 @@ app.use((req, res, next) => {
 	const origin = req.headers.origin;
 	const isAllowedOrigin = Boolean(origin && getTrustedOrigin(origin, allowedOrigins, true));
 	const requireSource = MUTATING_METHODS.has(req.method);
+	res.set('Cache-Control', 'no-store');
 	if (!hasTrustedRequestSource(req, allowedOrigins, requireSource)) {
 		return res.status(403).json({ status: 'N', error: '请求来源不受信任' });
 	}
-	res.vary('Origin');
+	if (origin) res.vary('Origin');
 	if (isAllowedOrigin) {
 		res.header('Access-Control-Allow-Origin', origin);
 		res.header('Access-Control-Allow-Credentials', 'true');
@@ -80,8 +102,8 @@ app.use(express.urlencoded({ extended: true, limit: BODY_LIMIT }));
 
 app.use((req, res, next) => {
 	const cookieToken = readCookie(req, CSRF_COOKIE);
-	const token = isValidCsrfToken(cookieToken) ? cookieToken : createCsrfToken();
-	res.cookie(CSRF_COOKIE, token, CSRF_COOKIE_OPTIONS);
+	if (shouldIssueCsrfCookie(req) && !isValidCsrfToken(cookieToken))
+		res.cookie(CSRF_COOKIE, createCsrfToken(), CSRF_COOKIE_OPTIONS);
 
 	if (MUTATING_METHODS.has(req.method) &&
 		(!isValidCsrfToken(cookieToken) || !tokensMatch(cookieToken, req.get('x-csrf-token')))) {
@@ -178,32 +200,15 @@ app.use(async (req, res, next) => {
 	next();
 });
 
-// ---------- 静态资源（CSS, JS, 图片等） ----------
-app.use('/assets', express.static(path.join(__dirname, 'webpage/assets'), {
-	maxAge: '5m',
-	etag: true,
-	lastModified: true
-}));
-app.use('/admin/assets', express.static(path.join(__dirname, 'webpage/admin/assets'), {
-	maxAge: '5m',
-	etag: true,
-	lastModified: true
-}));
-app.use(express.static(path.join(__dirname, 'webpage'), {
-	index: false,
-	extensions: ['txt', 'xml', 'ico', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'webp', 'zip', 'rar', 'tar', 'gz'],
-	maxAge: '5m',
-	etag: true,
-	lastModified: true
-}));
-
 app.use((req, res, next) => {
-	res.set({
-		'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
-		'Pragma': 'no-cache',
-		'Expires': '0',
-		'Surrogate-Control': 'no-store'
-	});
+	if (!req.path.startsWith('/api/')) {
+		res.set({
+			'Cache-Control': 'no-store',
+			'Pragma': 'no-cache',
+			'Expires': '0',
+			'Surrogate-Control': 'no-store'
+		});
+	}
 	next();
 });
 
@@ -222,6 +227,8 @@ app.use(async (req, res, next) => {
 	}
 	next();
 });
+
+app.use('/api', createApiCacheMiddleware());
 
 // 访问日志中间件
 app.use(async (req, res, next) => {
@@ -408,17 +415,14 @@ async function getRecordFromMiddleware(cookie, rid) {
 
 // 首页
 app.get('/', async (req, res) => {
-	const stats = await getStatistics();
-	const isAdmin = await checkAdmin(req);
+	const [stats, isAdmin, health] = await Promise.all([
+		getStatistics(),
+		checkAdmin(req),
+		pool.healthCheck().catch(() => ({
+			overall: 'red', account: false, judge: false, hack: false, hackChannels: 0, lastChecked: Date.now()
+		}))
+	]);
 	const nav = isAdmin ? navigationAdmin : navigation;
-
-	// service health (cached at least 60s inside db.js)
-	let health = null;
-	try {
-		health = await pool.healthCheck();
-	} catch (e) {
-		health = { overall: 'red', account: false, judge: false, hack: false, hackChannels: 0, lastChecked: Date.now() };
-	}
 	const healthText = health && health.lastChecked ? new Date(health.lastChecked).toLocaleString() : '未知';
 
 	res.render('index', { stats, navigation: nav, user: req.user, health, healthText });
@@ -434,8 +438,10 @@ app.get('/problem/list', requireLoginPage, async (req, res) => {
 	}
 	const perPage = 10;
 	const offset = (page - 1) * perPage + 1;
-	const isAdmin = await checkAdmin(req);
-	const canmngproblem = req.user?.id != null ? await checkPermission(req.user.id, 'can_manage_problems') : false;
+	const [isAdmin, canmngproblem] = await Promise.all([
+		checkAdmin(req),
+		req.user?.id != null ? checkPermission(req.user.id, 'can_manage_problems') : false
+	]);
 	try {
 		const conn = pool.getJudge();
 		const resp = await conn.send('L', pool.packParams([String(offset), String(perPage), canmngproblem ? '1' : '0']));
@@ -630,9 +636,13 @@ app.get('/record/list', requireLoginPage, async (req, res) => {
 	}
 
 	try {
-		const targetUser = username ? await getAuthorMeta(username) : null;
+		const [targetUser, isAdmin] = await Promise.all([
+			username && username !== req.user.username
+				? getAuthorMeta(username)
+				: Promise.resolve(username ? { uid: req.user.id } : null),
+			checkAdmin(req)
+		]);
 		if (username && targetUser?.uid === undefined) {
-			const isAdmin = await checkAdmin(req);
 			const nav = isAdmin ? navigationAdmin : navigation;
 			return res.render('submissionlist', {
 				submissions: [], page, totalPages: 1, username, problemId, total: 0,
@@ -718,7 +728,6 @@ app.get('/record/list', requireLoginPage, async (req, res) => {
 			};
 		});
 		const totalPages = Math.max(1, Math.ceil(total / pageSize));
-		const isAdmin = await checkAdmin(req);
 		const nav = isAdmin ? navigationAdmin : navigation;
 		res.render('submissionlist', {
 			submissions, page, totalPages, username, problemId, total,

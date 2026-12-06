@@ -1,7 +1,4 @@
-document.addEventListener("DOMContentLoaded", async(e) => {
-	if (!(await checkLogin())) {
-		window.location.href = '/login';
-	}
+document.addEventListener("DOMContentLoaded", () => {
 	const urlParams = new URLSearchParams(window.location.search);
 	const target = urlParams.get('target') || 'all';
 	let currentPage = parseInt(urlParams.get('page'), 10) || 1;

@@ -812,8 +812,7 @@ router.get('/users', requirePermission('can_manage_users'), async (req, res) => 
 		const total = await getUserCount();
 		const start = (page - 1) * limit;
 		const ids = start < total ? Array.from({ length: Math.min(limit, total - start) }, (_, i) => start + i) : [];
-		const users = [];
-		for (const id of ids) users.push(await getManagedUser(id));
+		const users = await Promise.all(ids.map(id => getManagedUser(id)));
 		res.json({ status: 'Y', users, total, page, limit, totalPages: Math.max(1, Math.ceil(total / limit)) });
 	} catch (err) {
 		logger.logError(`Failed to list users: ${err.message}`, err);

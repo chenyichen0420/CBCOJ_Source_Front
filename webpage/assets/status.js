@@ -1,9 +1,3 @@
-document.addEventListener("DOMContentLoaded", async (e) => {
-	if (!(await checkLogin())) {
-		window.location.href = '/login';
-	}
-});
-
 function dealresultcolor(result) {
 	if (result === 200) return "green";
 	else if (result === 403) return "yellow";

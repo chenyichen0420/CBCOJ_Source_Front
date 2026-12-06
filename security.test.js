@@ -6,6 +6,7 @@ const {
 	hasTrustedRequestSource,
 	isLocalAddress,
 	isValidCsrfToken,
+	shouldIssueCsrfCookie,
 	tokensMatch,
 } = require('./security');
 
@@ -44,4 +45,16 @@ test('CSRF token is signed and compared without accepting tampering', () => {
 	assert.equal(tokensMatch(token, token), true);
 	assert.equal(tokensMatch(token, `${token}x`), false);
 	assert.equal(isValidCsrfToken(`${token}x`), false);
+});
+
+test('CSRF cookie is issued only for HTML page navigations', () => {
+	const request = (method, path, accept) => ({
+		method,
+		path,
+		get: name => name === 'accept' ? accept : undefined
+	});
+	assert.equal(shouldIssueCsrfCookie(request('GET', '/settings', 'text/html')), true);
+	assert.equal(shouldIssueCsrfCookie(request('GET', '/api/getinfoshort', '*/*')), false);
+	assert.equal(shouldIssueCsrfCookie(request('POST', '/api/logout', 'text/html')), false);
+	assert.equal(shouldIssueCsrfCookie(request('GET', '/settings', 'application/json')), false);
 });

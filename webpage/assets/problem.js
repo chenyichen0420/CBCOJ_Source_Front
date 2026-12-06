@@ -38,11 +38,6 @@ document.getElementById('submit-form')?.addEventListener('submit', async functio
     const submitMsg = document.getElementById('submit-message');
     if (!submitMsg) return;
 
-    if (!(await checkLogin())) {
-        submitMsg.textContent = '请先登录';
-        return;
-    }
-
     const formData = new FormData(this);
     const codeFile = formData.get('code');
 

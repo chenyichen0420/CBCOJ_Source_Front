@@ -1,12 +1,3 @@
-// ================== 初始化与登录检查 ==================
-checkLogin();
-
-document.addEventListener("DOMContentLoaded", async (e) => {
-    if (!(await checkLogin())) {
-        window.location.href = '/login';
-    }
-});
-
 // ================== 直接 UTF-8 ⇄ Base64 编解码（无额外膨胀） ==================
 function utf8ToBase64(str) {
     const bytes = new TextEncoder().encode(str);
@@ -74,8 +65,7 @@ async function getdiscussionlist(page = 1) {
         // 清空原有内容
         DiscussionList.innerHTML = '';
 
-        // 遍历每个讨论项
-        for (const item of discussions) {
+        const discussionItems = await Promise.all(discussions.map(async item => {
             const title = base64ToUtf8(item.title) || '无标题';
             const author = (await getusername(item.uid)) || '未知用户';
             const time = new Date(item.time * 1000).toLocaleString();
@@ -91,8 +81,9 @@ async function getdiscussionlist(page = 1) {
                     <a href="/discussion-detail/${item.cid || item.id}">${escapeHtml(title)}</a>
                 </h4>
             `;
-            DiscussionList.appendChild(discussionItem);
-        }
+            return discussionItem;
+        }));
+        discussionItems.forEach(item => DiscussionList.appendChild(item));
 
         // 显示分页控件并渲染
         paginationDiv.style.display = 'block';

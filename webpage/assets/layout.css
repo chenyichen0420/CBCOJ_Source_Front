@@ -482,8 +482,6 @@ nav {
 }
 .avatar-lg { width: 80px; height: 80px; }
 
-/* Katex styles */
-.katex-html[aria-hidden="true"] { display: none; }
 .problem-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 20px; flex-wrap: wrap; gap: 16px; }
 .problem-title-section { flex: 1; min-width: 300px; }
 .problem-limits-section { display: flex; flex-direction: column; gap: 8px; text-align: right; min-width: 200px; }
